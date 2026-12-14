@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KeyPedal v2 — Ableton Live Configurator</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181b24;
+    --panel-alt: #202432;
+    --border: #2e3447;
+    --text: #eef1f8;
+    --muted: #98a2b3;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --orange: #f97316;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    line-height: 1.4;
+  }
+  .container { max-width: 1020px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, select, input[type="text"], input[type="number"] {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 11px;
+  }
+  button { cursor: pointer; font-weight: 500; transition: 0.12s ease; }
+  button:hover { border-color: #4f5b78; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { color: #fca5a5; border-color: #5b2a2a; }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+  label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+  label.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text);
+    margin-top: 18px;
+    cursor: pointer;
+  }
+  .slot-row {
+    display: grid;
+    grid-template-columns: 78px 72px 1.2fr 100px 1.2fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+    margin-bottom: 8px;
+  }
+  .slot-row.bank { border-left: 3px solid var(--green); }
+  .slot-row.stomp { border-left: 3px solid var(--orange); }
+  .slot-headers {
+    display: grid;
+    grid-template-columns: 78px 72px 1.2fr 100px 1.2fr auto;
+    gap: 8px;
+    padding: 0 8px 6px;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    background: #10131c;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+    word-break: break-all;
+  }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #14532d;
+    border: 1px solid #22c55e;
+    color: #ecfdf5;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 780px) {
+    .slot-headers { display: none; }
+    .slot-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>KeyPedal v2 Configurator</h1>
+      <div class="subtitle">100% Ableton-only · Zero background apps · Hot-reloads <code>config.json</code> live inside Ableton</div>
+    </div>
+    <div class="btn-row">
+      <button id="importBtn">Import config.json</button>
+      <input type="file" id="importFile" accept=".json" hidden />
+      <button id="resetBtn">Reset Defaults</button>
+      <button class="primary" id="exportBtn">Save config.json</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>Setlist Profiles</h2>
+    <div class="btn-row" style="align-items:center;">
+      <select id="profileSelect" style="min-width:190px;"></select>
+      <input type="text" id="profileNameInput" placeholder="New profile name..." />
+      <button id="saveProfileBtn">Save Profile</button>
+      <button id="deleteProfileBtn" class="danger">Delete Profile</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Rig &amp; Ableton Routing</h2>
+    <div class="grid">
+      <label class="field">Switching Mode
+        <select id="modeSelect">
+          <option value="hybrid">Hybrid (Banks + Stomps)</option>
+          <option value="bank_only">Bank Only (Exclusive)</option>
+          <option value="stomp_only">Stompbox Only (Toggle)</option>
+        </select>
+      </label>
+      <label class="field">Bank Target Mode
+        <select id="targetModeSelect">
+          <option value="rack">Audio Effect Rack (Chain Selector)</option>
+          <option value="multi_track">Multi-Track (Mute/Unmute Tracks)</option>
+        </select>
+      </label>
+      <label class="field">Target Rack Name
+        <input type="text" id="rackNameInput" placeholder="KeyPedal" />
+      </label>
+      <label class="field">MIDI Channel (0 = All)
+        <input type="number" id="midiChannelInput" min="0" max="16" />
+      </label>
+      <label class="check">
+        <input type="checkbox" id="cpuSaverCheck" />
+        CPU Auto-Bypass inactive chains
+      </label>
+      <label class="check">
+        <input type="checkbox" id="autoSyncCheck" />
+        Auto-sync Ableton chain/device names
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Bank Slots (Exclusive Switching)</span>
+      <button class="small" id="addBankBtn">+ Add Bank</button>
+    </h2>
+    <div class="slot-headers">
+      <div>Key</div><div>Note</div><div>Label</div><div>Chain #</div><div>Track Name (Multi-Track)</div><div>Actions</div>
+    </div>
+    <div id="banksList"></div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Stompbox Slots (Toggle On/Off)</span>
+      <button class="small" id="addStompBtn">+ Add Stomp</button>
+    </h2>
+    <div class="slot-headers">
+      <div>Key</div><div>Note</div><div>Label</div><div>Post-Rack #</div><div>Device Name Override</div><div>Actions</div>
+    </div>
+    <div id="stompsList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Where to Save <code>config.json</code></h2>
+    <div class="badge">~/Music/Ableton/User Library/Remote Scripts/KeyPedal/config.json</div>
+    <div class="subtitle" style="margin-top:8px;">
+      Tip: Replace the existing <code>config.json</code> in that folder. Ableton Live hot-reloads it on the very next key press—no restart needed.
+      Press <strong>M</strong> inside Ableton to turn your Computer MIDI Keyboard ON/OFF anytime.
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Saved!</div>
+
+<script>
+const ABLETON_KEYS = [
+  { key: "A", note: 60 }, { key: "W", note: 61 }, { key: "S", note: 62 },
+  { key: "E", note: 63 }, { key: "D", note: 64 }, { key: "F", note: 65 },
+  { key: "T", note: 66 }, { key: "G", note: 67 }, { key: "Y", note: 68 },
+  { key: "H", note: 69 }, { key: "U", note: 70 }, { key: "J", note: 71 },
+  { key: "K", note: 72 }, { key: "O", note: 73 }, { key: "L", note: 74 },
+  { key: "P", note: 75 }, { key: ";", note: 76 }, { key: "'", note: 77 }
+];
+
+const DEFAULT_CONFIG = {
+  version: 2,
+  mode: "hybrid",
+  target_mode: "rack",
+  rack_name: "KeyPedal",
+  cpu_saver: true,
+  midi_channel: 0,
+  auto_sync: true,
+  active_profile: "Default Rig",
+  banks: [
+    { note: 60, key: "A", name: "Clean", chain_index: 0, track_name: "" },
+    { note: 62, key: "S", name: "AmpliTube", chain_index: 1, track_name: "" },
+    { note: 64, key: "D", name: "Neural DSP", chain_index: 2, track_name: "" },
+    { note: 65, key: "F", name: "Guitar Rig 7", chain_index: 3, track_name: "" },
+    { note: 67, key: "G", name: "Ableton FX", chain_index: 4, track_name: "" }
+  ],
+  stomps: [
+    { note: 61, key: "W", name: "Overdrive", device_index: 0, device_name: "" },
+    { note: 63, key: "E", name: "Chorus", device_index: 1, device_name: "" },
+    { note: 66, key: "T", name: "Delay", device_index: 2, device_name: "" },
+    { note: 68, key: "Y", name: "Reverb", device_index: 3, device_name: "" }
+  ]
+};
+
+const STORAGE_PROFILES = "keypedal_v2_profiles";
+const STORAGE_CURRENT = "keypedal_v2_current";
+
+let state = loadCurrent();
+let profiles = loadProfiles();
+
+function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+function loadProfiles() {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROFILES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) return parsed;
+    }
+  } catch {}
+  return { "Default Rig": clone(DEFAULT_CONFIG) };
+}
+
+function saveProfiles() {
+  localStorage.setItem(STORAGE_PROFILES, JSON.stringify(profiles));
+}
+
+function loadCurrent() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CURRENT);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return clone(DEFAULT_CONFIG);
+}
+
+function persistCurrent() {
+  localStorage.setItem(STORAGE_CURRENT, JSON.stringify(state));
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function keyOptionsHTML(selectedKey) {
+  const options = ABLETON_KEYS.map(k =>
+    `<option value="${k.key}" ${k.key === selectedKey ? "selected" : ""}>${k.key} (${k.note})</option>`
+  ).join("");
+  const custom = ABLETON_KEYS.some(k => k.key === selectedKey)
+    ? ""
+    : `<option value="${selectedKey}" selected>${selectedKey || "Custom"}</option>`;
+  return custom + options;
+}
+
+function renderProfiles() {
+  const sel = document.getElementById("profileSelect");
+  sel.innerHTML = Object.keys(profiles).map(name =>
+    `<option value="${name}" ${name === state.active_profile ? "selected" : ""}>${name}</option>`
+  ).join("");
+}
+
+function renderSettings() {
+  document.getElementById("modeSelect").value = state.mode || "hybrid";
+  document.getElementById("targetModeSelect").value = state.target_mode || "rack";
+  document.getElementById("rackNameInput").value = state.rack_name || "KeyPedal";
+  document.getElementById("midiChannelInput").value = state.midi_channel ?? 0;
+  document.getElementById("cpuSaverCheck").checked = state.cpu_saver !== false;
+  document.getElementById("autoSyncCheck").checked = state.auto_sync !== false;
+}
+
+function renderSlotList(type) {
+  const isBank = type === "banks";
+  const container = document.getElementById(isBank ? "banksList" : "stompsList");
+  const list = state[type] || [];
+  container.innerHTML = "";
+
+  list.forEach((slot, idx) => {
+    const row = document.createElement("div");
+    row.className = `slot-row ${isBank ? "bank" : "stomp"}`;
+
+    const keySel = document.createElement("select");
+    keySel.innerHTML = keyOptionsHTML(slot.key);
+    keySel.onchange = () => {
+      const found = ABLETON_KEYS.find(k => k.key === keySel.value);
+      slot.key = keySel.value;
+      if (found) slot.note = found.note;
+      persistCurrent();
+      renderSlotList(type);
+    };
+
+    const noteIn = document.createElement("input");
+    noteIn.type = "number";
+    noteIn.min = 0;
+    noteIn.max = 127;
+    noteIn.value = slot.note ?? 60;
+    noteIn.onchange = () => {
+      slot.note = Math.max(0, Math.min(127, parseInt(noteIn.value || "0", 10)));
+      const found = ABLETON_KEYS.find(k => k.note === slot.note);
+      if (found) slot.key = found.key;
+      persistCurrent();
+      renderSlotList(type);
+    };
+
+    const nameIn = document.createElement("input");
+    nameIn.type = "text";
+    nameIn.value = slot.name || "";
+    nameIn.placeholder = isBank ? "Rig name" : "Stomp name";
+    nameIn.oninput = () => { slot.name = nameIn.value; persistCurrent(); };
+
+    const indexIn = document.createElement("input");
+    indexIn.type = "number";
+    indexIn.min = 0;
+    indexIn.max = 127;
+    indexIn.value = isBank ? (slot.chain_index ?? idx) : (slot.device_index ?? idx);
+    indexIn.onchange = () => {
+      const v = Math.max(0, Math.min(127, parseInt(indexIn.value || "0", 10)));
+      if (isBank) slot.chain_index = v; else slot.device_index = v;
+      persistCurrent();
+    };
+
+    const overrideIn = document.createElement("input");
+    overrideIn.type = "text";
+    overrideIn.value = isBank ? (slot.track_name || "") : (slot.device_name || "");
+    overrideIn.placeholder = isBank ? "Optional track name" : "Optional device name";
+    overrideIn.oninput = () => {
+      if (isBank) slot.track_name = overrideIn.value; else slot.device_name = overrideIn.value;
+      persistCurrent();
+    };
+
+    const actions = document.createElement("div");
+    actions.className = "btn-row";
+    const up = document.createElement("button");
+    up.className = "small"; up.textContent = "↑";
+    up.disabled = idx === 0;
+    up.onclick = () => {
+      [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+      persistCurrent(); renderSlotList(type);
+    };
+    const down = document.createElement("button");
+    down.className = "small"; down.textContent = "↓";
+    down.disabled = idx === list.length - 1;
+    down.onclick = () => {
+      [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
+      persistCurrent(); renderSlotList(type);
+    };
+    const del = document.createElement("button");
+    del.className = "small danger"; del.textContent = "✕";
+    del.onclick = () => {
+      list.splice(idx, 1);
+      persistCurrent(); renderSlotList(type);
+    };
+    actions.append(up, down, del);
+
+    row.append(keySel, noteIn, nameIn, indexIn, overrideIn, actions);
+    container.appendChild(row);
+  });
+}
+
+function renderAll() {
+  renderProfiles();
+  renderSettings();
+  renderSlotList("banks");
+  renderSlotList("stomps");
+}
+
+// Wire controls
+document.getElementById("modeSelect").onchange = e => { state.mode = e.target.value; persistCurrent(); };
+document.getElementById("targetModeSelect").onchange = e => { state.target_mode = e.target.value; persistCurrent(); };
+document.getElementById("rackNameInput").oninput = e => { state.rack_name = e.target.value; persistCurrent(); };
+document.getElementById("midiChannelInput").onchange = e => {
+  state.midi_channel = Math.max(0, Math.min(16, parseInt(e.target.value || "0", 10)));
+  persistCurrent();
+};
+document.getElementById("cpuSaverCheck").onchange = e => { state.cpu_saver = e.target.checked; persistCurrent(); };
+document.getElementById("autoSyncCheck").onchange = e => { state.auto_sync = e.target.checked; persistCurrent(); };
+
+document.getElementById("addBankBtn").onclick = () => {
+  const idx = state.banks.length;
+  state.banks.push({ note: Math.min(127, 60 + idx), key: "Custom", name: `Bank ${idx + 1}`, chain_index: idx, track_name: "" });
+  persistCurrent(); renderSlotList("banks");
+};
+document.getElementById("addStompBtn").onclick = () => {
+  const idx = state.stomps.length;
+  state.stomps.push({ note: Math.min(127, 61 + idx), key: "Custom", name: `Stomp ${idx + 1}`, device_index: idx, device_name: "" });
+  persistCurrent(); renderSlotList("stomps");
+};
+
+document.getElementById("profileSelect").onchange = e => {
+  const name = e.target.value;
+  if (profiles[name]) {
+    state = clone(profiles[name]);
+    state.active_profile = name;
+    persistCurrent(); renderAll();
+    showToast(`Loaded "${name}"`);
+  }
+};
+document.getElementById("saveProfileBtn").onclick = () => {
+  const name = document.getElementById("profileNameInput").value.trim() || state.active_profile || "Default Rig";
+  state.active_profile = name;
+  profiles[name] = clone(state);
+  saveProfiles(); persistCurrent(); renderProfiles();
+  document.getElementById("profileNameInput").value = "";
+  showToast(`Saved profile "${name}"`);
+};
+document.getElementById("deleteProfileBtn").onclick = () => {
+  const keys = Object.keys(profiles);
+  if (keys.length <= 1) return showToast("Keep at least one profile.");
+  const target = document.getElementById("profileSelect").value;
+  delete profiles[target];
+  saveProfiles();
+  const next = Object.keys(profiles)[0];
+  state = clone(profiles[next]);
+  state.active_profile = next;
+  persistCurrent(); renderAll();
+  showToast(`Deleted "${target}"`);
+};
+
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "config.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Downloaded config.json!");
+};
+
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      state = Object.assign(clone(DEFAULT_CONFIG), parsed);
+      persistCurrent(); renderAll();
+      showToast("Imported config.json!");
+    } catch {
+      showToast("Invalid JSON file.");
+    }
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById("resetBtn").onclick = () => {
+  state = clone(DEFAULT_CONFIG);
+  persistCurrent(); renderAll();
+  showToast("Reset to defaults.");
+};
+
+renderAll();
+</script>
+</body>
+</html>
